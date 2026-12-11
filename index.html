@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Z.N.E CONVERT — Konverter Audio Universal di Browser</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.2/dist/jszip.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #090d16;
+      color: #f1f5f9;
+    }
+    .glass-card {
+      background: linear-gradient(180deg, rgba(22, 30, 49, 0.92) 0%, rgba(15, 21, 36, 0.96) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      box-shadow: 0 12px 36px -12px rgba(0, 0, 0, 0.55);
+    }
+    .drop-active {
+      border-color: #38bdf8 !important;
+      background: rgba(56, 189, 248, 0.08) !important;
+      transform: scale(1.005);
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+          <i data-lucide="audio-waveform" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Z.N.E CONVERT</h1>
+          <p class="text-xs sm:text-sm text-slate-400">Konversi antar format audio langsung di browser — cepat, privat, tanpa unggah ke server.</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 self-start sm:self-auto">
+        <button id="loadSampleBtn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 border border-slate-700/80 transition">
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+          <span>Muat Audio Sampel</span>
+        </button>
+        <button id="clearAllBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-900 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 border border-slate-800 hover:border-rose-800/60 transition hidden">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          <span>Bersihkan</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Upload Dropzone + Output Settings -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Dropzone -->
+      <div class="lg:col-span-7 glass-card rounded-2xl p-5 flex flex-col justify-between">
+        <div id="dropZone" tabindex="0" role="button" aria-label="Pilih atau seret file audio ke sini"
+          class="border-2 border-dashed border-slate-700/90 hover:border-sky-500/70 rounded-xl p-6 sm:p-8 text-center cursor-pointer transition-all duration-200 flex flex-col items-center justify-center min-h-[220px] bg-slate-900/40">
+          <input id="fileInput" type="file" multiple accept="audio/*,.m4a,.mp3,.wav,.ogg,.flac,.aac,.webm,.opus,.aiff,.mp4" class="hidden" />
+          <div class="w-14 h-14 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center mb-4">
+            <i data-lucide="upload-cloud" class="w-7 h-7 text-sky-400"></i>
+          </div>
+          <p class="text-base font-semibold text-white mb-1">Seret & lepas file audio di sini</p>
+          <p class="text-xs sm:text-sm text-slate-400 mb-4">atau klik untuk memilih banyak file sekaligus</p>
+          <div class="flex flex-wrap items-center justify-center gap-1.5 max-w-md">
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700/70">M4A</span>
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700/70">MP3</span>
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700/70">WAV</span>
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700/70">OGG</span>
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700/70">FLAC</span>
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700/70">AAC</span>
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700/70">WEBM</span>
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700/70">AIFF</span>
+          </div>
+        </div>
+        <div class="mt-3 flex items-center justify-between text-xs text-slate-400 px-1">
+          <span class="flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+            <span>100% diproses di perangkatmu</span>
+          </span>
+          <span id="queueSummary">0 file siap</span>
+        </div>
+      </div>
+
+      <!-- Settings Panel -->
+      <div class="lg:col-span-5 glass-card rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-sky-400"></i>
+            <span>Pengaturan Output</span>
+          </h2>
+          <span id="estimatedTag" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/25">MP3 • 192 kbps</span>
+        </div>
+
+        <!-- Output Format -->
+        <div>
+          <label for="outputFormat" class="block text-xs font-medium text-slate-400 mb-1.5">Format Tujuan</label>
+          <div class="grid grid-cols-4 gap-2" id="formatPills">
+            <button type="button" data-format="mp3" class="format-btn px-2.5 py-2 rounded-xl text-xs font-semibold border transition text-center bg-sky-500/20 border-sky-400 text-sky-200">MP3</button>
+            <button type="button" data-format="wav" class="format-btn px-2.5 py-2 rounded-xl text-xs font-semibold border transition text-center bg-slate-800/70 border-slate-700 text-slate-300 hover:bg-slate-800">WAV</button>
+            <button type="button" data-format="aiff" class="format-btn px-2.5 py-2 rounded-xl text-xs font-semibold border transition text-center bg-slate-800/70 border-slate-700 text-slate-300 hover:bg-slate-800">AIFF</button>
+            <button type="button" data-format="webm" class="format-btn px-2.5 py-2 rounded-xl text-xs font-semibold border transition text-center bg-slate-800/70 border-slate-700 text-slate-300 hover:bg-slate-800">WEBM</button>
+          </div>
+          <p id="formatHint" class="text-[11px] text-slate-400 mt-1.5">MP3 kompatibel di semua HP, mobil, dan pemutar musik.</p>
+        </div>
+
+        <!-- Bitrate -->
+        <div id="bitrateGroup">
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="bitrateSelect" class="text-xs font-medium text-slate-400">Kualitas / Bitrate</label>
+            <span class="text-[11px] text-slate-500">Lebih kecil = ukuran lebih hemat</span>
+          </div>
+          <select id="bitrateSelect" class="w-full rounded-xl bg-slate-900/90 border border-slate-700 px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-sky-500">
+            <option value="64">64 kbps — Ultra Hemat (ukuran terkecil)</option>
+            <option value="96">96 kbps — Hemat (pas untuk HP)</option>
+            <option value="128">128 kbps — Standar (seimbang)</option>
+            <option value="192" selected>192 kbps — Bagus (direkomendasikan)</option>
+            <option value="256">256 kbps — Tinggi</option>
+            <option value="320">320 kbps — Maksimal (kualitas studio)</option>
+          </select>
+        </div>
+
+        <!-- Sample Rate & Channels -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="sampleRateSelect" class="block text-xs font-medium text-slate-400 mb-1.5">Sample Rate</label>
+            <select id="sampleRateSelect" class="w-full rounded-xl bg-slate-900/90 border border-slate-700 px-2.5 py-2 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-sky-500">
+              <option value="original" selected>Asli (Original)</option>
+              <option value="44100">44.1 kHz (CD)</option>
+              <option value="48000">48 kHz (Video)</option>
+              <option value="22050">22.05 kHz (Hemat)</option>
+            </select>
+          </div>
+          <div>
+            <label for="channelSelect" class="block text-xs font-medium text-slate-400 mb-1.5">Channel</label>
+            <select id="channelSelect" class="w-full rounded-xl bg-slate-900/90 border border-slate-700 px-2.5 py-2 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-sky-500">
+              <option value="original" selected>Asli (Stereo/Mono)</option>
+              <option value="1">Mono (Lebih Hemat)</option>
+              <option value="2">Stereo (2 Channel)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Normalize Toggle -->
+        <label class="flex items-center justify-between gap-3 pt-1 cursor-pointer select-none">
+          <div>
+            <span class="text-xs font-medium text-slate-300 block">Normalisasi Volume Otomatis</span>
+            <span class="text-[11px] text-slate-500">Seimbangkan volume audio agar tidak terlalu pelan</span>
+          </div>
+          <input id="normalizeToggle" type="checkbox" class="w-4 h-4 accent-sky-500 rounded cursor-pointer" />
+        </label>
+
+        <!-- Action Buttons -->
+        <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
+          <button id="convertAllBtn" type="button" disabled
+            class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white shadow-lg shadow-sky-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition">
+            <i data-lucide="zap" class="w-4 h-4"></i>
+            <span>Konversi Semua</span>
+          </button>
+          <button id="downloadZipBtn" type="button" disabled
+            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition">
+            <i data-lucide="file-archive" class="w-4 h-4"></i>
+            <span>Unduh ZIP</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Queue / File List -->
+    <section class="glass-card rounded-2xl p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+          <i data-lucide="list-music" class="w-4 h-4 text-sky-400"></i>
+          <span>Daftar Audio</span>
+        </h2>
+        <div id="overallStats" class="text-xs text-slate-400 flex flex-wrap items-center gap-3">
+          <span>Belum ada file dipilih</span>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="py-10 text-center border border-slate-800/80 rounded-xl bg-slate-900/30">
+        <i data-lucide="music-2" class="w-9 h-9 text-slate-600 mx-auto mb-2.5"></i>
+        <p class="text-sm text-slate-400">Tambahkan file audio di atas atau klik <span class="text-amber-300 font-medium">Muat Audio Sampel</span> untuk mencoba langsung.</p>
+      </div>
+
+      <!-- Items -->
+      <div id="fileList" class="space-y-3 hidden"></div>
+    </section>
+  </div>
+
+  <script>
+    // State
+    const state = {
+      items: [],
+      outputFormat: 'mp3',
+      bitrate: 192,
+      sampleRate: 'original',
+      channels: 'original',
+      normalize: false,
+      isConverting: false,
+      playingId: null,
+      audioEl: new Audio()
+    };
+
+    const FORMAT_HINTS = {
+      mp3: 'MP3 kompatibel di semua HP, mobil, dan pemutar musik.',
+      wav: 'WAV lossless tanpa kompresi (kualitas asli, ukuran lebih besar).',
+      aiff: 'AIFF lossless standar Apple/studio (kualitas asli, tidak terkompresi).',
+      webm: 'WEBM (Opus) sangat hemat ukuran; direkam secara real-time di browser.'
+    };
+
+    // DOM refs
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const loadSampleBtn = document.getElementById('loadSampleBtn');
+    const clearAllBtn = document.getElementById('clearAllBtn');
+    const formatBtns = document.querySelectorAll('.format-btn');
+    const formatHint = document.getElementById('formatHint');
+    const bitrateGroup = document.getElementById('bitrateGroup');
+    const bitrateSelect = document.getElementById('bitrateSelect');
+    const sampleRateSelect = document.getElementById('sampleRateSelect');
+    const channelSelect = document.getElementById('channelSelect');
+    const normalizeToggle = document.getElementById('normalizeToggle');
+    const estimatedTag = document.getElementById('estimatedTag');
+    const convertAllBtn = document.getElementById('convertAllBtn');
+    const downloadZipBtn = document.getElementById('downloadZipBtn');
+    const queueSummary = document.getElementById('queueSummary');
+    const overallStats = document.getElementById('overallStats');
+    const emptyState = document.getElementById('emptyState');
+    const fileList = document.getElementById('fileList');
+    const toastContainer = document.getElementById('toastContainer');
+
+    // Helpers
+    function showToast(msg, type = 'info') {
+      const colors = {
+        info: 'bg-slate-800 border-sky-500/40 text-slate-100',
+        success: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-100',
+        error: 'bg-rose-950/90 border-rose-500/50 text-rose-100'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs sm:text-sm shadow-xl backdrop-blur transition-all duration-200 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      toastContainer.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 220);
+      }, 3200);
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(1024));
+      return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 2) + ' ' + units[i];
+    }
+
+    function formatDuration(sec) {
+      if (!isFinite(sec) || sec <= 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s.toString().padStart(2, '0')}`;
+    }
+
+    function getExt(filename) {
+      const idx = filename.lastIndexOf('.');
+      return idx >= 0 ? filename.slice(idx + 1).toUpperCase() : 'AUDIO';
+    }
+
+    function getBaseName(filename) {
+      const idx = filename.lastIndexOf('.');
+      return idx >= 0 ? filename.slice(0, idx) : filename;
+    }
+
+    function updateSettingsUI() {
+      formatBtns.forEach(btn => {
+        const active = btn.dataset.format === state.outputFormat;
+        btn.className = active
+          ? 'format-btn px-2.5 py-2 rounded-xl text-xs font-semibold border transition text-center bg-sky-500/20 border-sky-400 text-sky-200'
+          : 'format-btn px-2.5 py-2 rounded-xl text-xs font-semibold border transition text-center bg-slate-800/70 border-slate-700 text-slate-300 hover:bg-slate-800';
+      });
+      formatHint.textContent = FORMAT_HINTS[state.outputFormat] || '';
+      const hasBitrate = state.outputFormat === 'mp3' || state.outputFormat === 'webm';
+      bitrateGroup.classList.toggle('hidden', !hasBitrate);
+
+      if (hasBitrate) {
+        estimatedTag.textContent = `${state.outputFormat.toUpperCase()} • ${state.bitrate} kbps`;
+      } else {
+        estimatedTag.textContent = `${state.outputFormat.toUpperCase()} • Lossless`;
+      }
+    }
+
+    function updateActionButtons() {
+      const total = state.items.length;
+      const doneItems = state.items.filter(i => i.status === 'done' && i.outputBlob);
+      const pendingOrError = state.items.filter(i => i.status === 'ready' || i.status === 'error' || i.status === 'done');
+
+      queueSummary.textContent = `${total} file${total > 0 ? ' dimuat' : ' siap'}`;
+      clearAllBtn.classList.toggle('hidden', total === 0 || state.isConverting);
+      convertAllBtn.disabled = total === 0 || state.isConverting || pendingOrError.length === 0;
+      downloadZipBtn.disabled = doneItems.length === 0 || state.isConverting;
+
+      if (total === 0) {
+        overallStats.textContent = 'Belum ada file dipilih';
+      } else {
+        const totalIn = state.items.reduce((a, b) => a + b.file.size, 0);
+        const totalOut = doneItems.reduce((a, b) => a + b.outputBlob.size, 0);
+        overallStats.innerHTML = `
+          <span>Total: <strong class="text-slate-200">${total}</strong> file (${formatBytes(totalIn)})</span>
+          ${doneItems.length > 0 ? `<span class="text-emerald-400">Selesai: <strong>${doneItems.length}</strong> (${formatBytes(totalOut)})</span>` : ''}
+        `;
+      }
+    }
+
+    function renderList() {
+      emptyState.classList.toggle('hidden', state.items.length > 0);
+      fileList.classList.toggle('hidden', state.items.length === 0);
+
+      fileList.innerHTML = '';
+      state.items.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'rounded-xl bg-slate-900/75 border border-slate-800 p-3.5 sm:p-4 transition hover:border-slate-700';
+
+        const statusBadge = {
+          decoding: '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300">Membaca audio...</span>',
+          ready: '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-700/70 text-slate-300">Siap konversi</span>',
+          converting: `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/20 text-sky-300">Mengonversi ${item.progress}%</span>`,
+          done: `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/20 text-emerald-300">Selesai (${item.outputExt.toUpperCase()})</span>`,
+          error: '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-500/20 text-rose-300">Gagal</span>'
+        }[item.status] || '';
+
+        const isPlaying = state.playingId === item.id;
+        let diffBadge = '';
+        if (item.status === 'done' && item.outputBlob) {
+          const pct = Math.round(((item.outputBlob.size - item.file.size) / item.file.size) * 100);
+          const sign = pct > 0 ? '+' : '';
+          const color = pct <= 0 ? 'text-emerald-400' : 'text-amber-300';
+          diffBadge = `<span class="${color} font-medium">${formatBytes(item.outputBlob.size)} (${sign}${pct}%)</span>`;
+        }
+
+        card.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0">
+              <button type="button" data-action="play" data-id="${item.id}" title="Putar / Jeda"
+                class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-sky-500/20 border border-slate-700 hover:border-sky-500/50 flex items-center justify-center shrink-0 transition mt-0.5">
+                <i data-lucide="${isPlaying ? 'pause' : 'play'}" class="w-4 h-4 ${isPlaying ? 'text-sky-400' : 'text-slate-300'}"></i>
+              </button>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="text-sm font-medium text-white truncate max-w-[220px] sm:max-w-md" title="${item.file.name}">${item.file.name}</p>
+                  ${statusBadge}
+                </div>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 mt-1">
+                  <span>${getExt(item.file.name)} • ${formatBytes(item.file.size)}</span>
+                  ${item.duration ? `<span>Durasi: ${formatDuration(item.duration)}</span>` : ''}
+                  ${item.channels ? `<span>${item.channels === 1 ? 'Mono' : 'Stereo'} • ${(item.sampleRate / 1000).toFixed(1)} kHz</span>` : ''}
+                  ${diffBadge ? `<span>→ ${diffBadge}</span>` : ''}
+                </div>
+                ${item.errorMsg ? `<p class="text-xs text-rose-400 mt-1">${item.errorMsg}</p>` : ''}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+              ${item.status === 'done' && item.outputUrl ? `
+                <a href="${item.outputUrl}" download="${item.outputName}"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>Unduh</span>
+                </a>
+              ` : `
+                <button type="button" data-action="convert" data-id="${item.id}" ${item.status === 'decoding' || item.status === 'converting' || state.isConverting ? 'disabled' : ''}
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                  <span>Konversi</span>
+                </button>
+              `}
+              <button type="button" data-action="remove" data-id="${item.id}" ${state.isConverting ? 'disabled' : ''} title="Hapus"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/50 disabled:opacity-40 transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          ${item.status === 'converting' ? `
+            <div class="mt-3 w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+              <div class="bg-gradient-to-r from-sky-400 to-indigo-500 h-1.5 transition-all duration-150" style="width: ${item.progress}%"></div>
+            </div>
+          ` : ''}
+        `;
+        fileList.appendChild(card);
+      });
+
+      updateActionButtons();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Audio Decoding & Resampling
+    let sharedAudioCtx = null;
+    function getAudioContext() {
+      if (!sharedAudioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        sharedAudioCtx = new Ctx();
+      }
+      return sharedAudioCtx;
+    }
+
+    async function addFiles(files) {
+      const valid = Array.from(files).filter(f => f.size > 0);
+      if (valid.length === 0) return;
+
+      for (const file of valid) {
+        const id = 'aud_' + Math.random().toString(36).slice(2, 10);
+        const previewUrl = URL.createObjectURL(file);
+        const item = {
+          id,
+          file,
+          previewUrl,
+          status: 'decoding',
+          progress: 0,
+          duration: 0,
+          channels: 0,
+          sampleRate: 0,
+          audioBuffer: null,
+          outputBlob: null,
+          outputUrl: null,
+          outputName: '',
+          outputExt: '',
+          errorMsg: ''
+        };
+        state.items.push(item);
+        renderList();
+
+        try {
+          const arrayBuf = await file.arrayBuffer();
+          const ctx = getAudioContext();
+          const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
+          item.audioBuffer = decoded;
+          item.duration = decoded.duration;
+          item.channels = decoded.numberOfChannels;
+          item.sampleRate = decoded.sampleRate;
+          item.status = 'ready';
+        } catch (err) {
+          item.status = 'error';
+          item.errorMsg = 'Format file ini tidak didukung atau file rusak di browser ini.';
+        }
+        renderList();
+      }
+    }
+
+    async function processAudioBuffer(audioBuffer, targetSampleRate, targetChannels, normalize) {
+      const sr = targetSampleRate === 'original' ? audioBuffer.sampleRate : parseInt(targetSampleRate, 10);
+      const ch = targetChannels === 'original' ? audioBuffer.numberOfChannels : parseInt(targetChannels, 10);
+
+      const needResample = sr !== audioBuffer.sampleRate || ch !== audioBuffer.numberOfChannels;
+      let processed = audioBuffer;
+
+      if (needResample) {
+        const length = Math.max(1, Math.ceil(audioBuffer.duration * sr));
+        const offline = new OfflineAudioContext(ch, length, sr);
+        const src = offline.createBufferSource();
+        src.buffer = audioBuffer;
+        src.connect(offline.destination);
+        src.start(0);
+        processed = await offline.startRendering();
+      }
+
+      if (!normalize) return processed;
+
+      // Peak normalization to 0.96
+      let peak = 0;
+      for (let c = 0; c < processed.numberOfChannels; c++) {
+        const data = processed.getChannelData(c);
+        for (let i = 0; i < data.length; i++) {
+          const abs = Math.abs(data[i]);
+          if (abs > peak) peak = abs;
+        }
+      }
+      if (peak > 0.001 && peak !== 0.96) {
+        const gain = 0.96 / peak;
+        const normBuf = new AudioBuffer({
+          length: processed.length,
+          numberOfChannels: processed.numberOfChannels,
+          sampleRate: processed.sampleRate
+        });
+        for (let c = 0; c < processed.numberOfChannels; c++) {
+          const srcData = processed.getChannelData(c);
+          const dstData = normBuf.getChannelData(c);
+          for (let i = 0; i < srcData.length; i++) {
+            dstData[i] = Math.max(-1, Math.min(1, srcData[i] * gain));
+          }
+        }
+        return normBuf;
+      }
+      return processed;
+    }
+
+    function floatTo16BitPCM(float32Arr) {
+      const int16 = new Int16Array(float32Arr.length);
+      for (let i = 0; i < float32Arr.length; i++) {
+        const s = Math.max(-1, Math.min(1, float32Arr[i]));
+        int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      return int16;
+    }
+
+    function encodeWAV(audioBuffer) {
+      const numChannels = audioBuffer.numberOfChannels;
+      const sampleRate = audioBuffer.sampleRate;
+      const numSamples = audioBuffer.length;
+      const dataSize = numSamples * numChannels * 2;
+      const buffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buffer);
+
+      function writeStr(offset, str) {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      }
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * numChannels * 2, true);
+      view.setUint16(32, numChannels * 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, dataSize, true);
+
+      const channels = [];
+      for (let c = 0; c < numChannels; c++) channels.push(audioBuffer.getChannelData(c));
+
+      let offset = 44;
+      for (let i = 0; i < numSamples; i++) {
+        for (let c = 0; c < numChannels; c++) {
+          const s = Math.max(-1, Math.min(1, channels[c][i]));
+          view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          offset += 2;
+        }
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    function encodeAIFF(audioBuffer) {
+      const numChannels = audioBuffer.numberOfChannels;
+      const sampleRate = audioBuffer.sampleRate;
+      const numSamples = audioBuffer.length;
+      const soundDataSize = numSamples * numChannels * 2;
+      const formSize = 4 + 26 + 16 + soundDataSize;
+      const buffer = new ArrayBuffer(8 + formSize);
+      const view = new DataView(buffer);
+
+      function writeStr(offset, str) {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      }
+
+      // 80-bit IEEE 754 extended float for sampleRate
+      function writeExtended80(offset, val) {
+        let exp = 16383 + 31;
+        let mantissa = val;
+        if (val === 0) { exp = 0; }
+        else {
+          while (mantissa < 0x80000000) { mantissa *= 2; exp--; }
+        }
+        view.setUint16(offset, exp, false);
+        view.setUint32(offset + 2, mantissa >>> 0, false);
+        view.setUint32(offset + 6, 0, false);
+      }
+
+      writeStr(0, 'FORM');
+      view.setUint32(4, formSize, false);
+      writeStr(8, 'AIFF');
+      writeStr(12, 'COMM');
+      view.setUint32(16, 18, false);
+      view.setUint16(20, numChannels, false);
+      view.setUint32(22, numSamples, false);
+      view.setUint16(26, 16, false);
+      writeExtended80(28, sampleRate);
+
+      writeStr(38, 'SSND');
+      view.setUint32(42, 8 + soundDataSize, false);
+      view.setUint32(46, 0, false);
+      view.setUint32(50, 0, false);
+
+      const channels = [];
+      for (let c = 0; c < numChannels; c++) channels.push(audioBuffer.getChannelData(c));
+
+      let offset = 54;
+      for (let i = 0; i < numSamples; i++) {
+        for (let c = 0; c < numChannels; c++) {
+          const s = Math.max(-1, Math.min(1, channels[c][i]));
+          view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, false);
+          offset += 2;
+        }
+      }
+      return new Blob([buffer], { type: 'audio/aiff' });
+    }
+
+    async function encodeMP3(audioBuffer, kbps, onProgress) {
+      if (!window.lamejs) throw new Error('Library MP3 encoder belum termuat.');
+      const channels = Math.min(2, audioBuffer.numberOfChannels);
+      const sampleRate = audioBuffer.sampleRate;
+      const encoder = new lamejs.Mp3Encoder(channels, sampleRate, kbps);
+
+      const left = floatTo16BitPCM(audioBuffer.getChannelData(0));
+      const right = channels === 2 ? floatTo16BitPCM(audioBuffer.getChannelData(1)) : null;
+
+      const blockSize = 1152;
+      const mp3Data = [];
+      const total = left.length;
+
+      for (let i = 0; i < total; i += blockSize) {
+        const lChunk = left.subarray(i, i + blockSize);
+        const rChunk = right ? right.subarray(i, i + blockSize) : undefined;
+        const buf = channels === 2 ? encoder.encodeBuffer(lChunk, rChunk) : encoder.encodeBuffer(lChunk);
+        if (buf.length > 0) mp3Data.push(buf);
+
+        if (i % (blockSize * 45) === 0) {
+          onProgress(Math.min(95, Math.round((i / total) * 95)));
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+      const end = encoder.flush();
+      if (end.length > 0) mp3Data.push(end);
+      onProgress(100);
+      return new Blob(mp3Data, { type: 'audio/mp3' });
+    }
+
+    async function encodeWebM(audioBuffer, kbps, onProgress) {
+      if (typeof MediaRecorder === 'undefined') {
+        throw new Error('Browser tidak mendukung perekaman MediaRecorder untuk WEBM.');
+      }
+      const ctx = getAudioContext();
+      if (ctx.state === 'suspended') await ctx.resume();
+
+      const dest = ctx.createMediaStreamDestination();
+      const src = ctx.createBufferSource();
+      src.buffer = audioBuffer;
+      src.connect(dest);
+
+      const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
+      const recorder = new MediaRecorder(dest.stream, { mimeType: mime, audioBitsPerSecond: kbps * 1000 });
+      const chunks = [];
+
+      return new Promise((resolve, reject) => {
+        const startTime = performance.now();
+        const durMs = audioBuffer.duration * 1000;
+        const timer = setInterval(() => {
+          const pct = Math.min(98, Math.round(((performance.now() - startTime) / durMs) * 100));
+          onProgress(pct);
+        }, 250);
+
+        recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+        recorder.onerror = e => { clearInterval(timer); reject(e.error || new Error('Gagal merekam WEBM')); };
+        recorder.onstop = () => {
+          clearInterval(timer);
+          onProgress(100);
+          resolve(new Blob(chunks, { type: 'audio/webm' }));
+        };
+
+        src.onended = () => {
+          if (recorder.state !== 'inactive') recorder.stop();
+        };
+
+        recorder.start(200);
+        src.start();
+      });
+    }
+
+    async function convertItem(item) {
+      if (!item.audioBuffer) return;
+      if (item.outputUrl) {
+        URL.revokeObjectURL(item.outputUrl);
+        item.outputUrl = null;
+      }
+
+      item.status = 'converting';
+      item.progress = 5;
+      item.errorMsg = '';
+      renderList();
+
+      try {
+        const processed = await processAudioBuffer(
+          item.audioBuffer,
+          state.sampleRate,
+          state.channels,
+          state.normalize
+        );
+        item.progress = 15;
+        renderList();
+
+        let blob;
+        const fmt = state.outputFormat;
+        const onProg = p => {
+          item.progress = Math.max(15, p);
+          renderList();
+        };
+
+        if (fmt === 'mp3') {
+          blob = await encodeMP3(processed, state.bitrate, onProg);
+        } else if (fmt === 'wav') {
+          blob = encodeWAV(processed);
+          item.progress = 100;
+        } else if (fmt === 'aiff') {
+          blob = encodeAIFF(processed);
+          item.progress = 100;
+        } else if (fmt === 'webm') {
+          blob = await encodeWebM(processed, state.bitrate, onProg);
+        }
+
+        item.outputBlob = blob;
+        item.outputUrl = URL.createObjectURL(blob);
+        item.outputExt = fmt;
+        item.outputName = `${getBaseName(item.file.name)}.${fmt}`;
+        item.status = 'done';
+        item.progress = 100;
+      } catch (err) {
+        item.status = 'error';
+        item.errorMsg = err.message || 'Terjadi kesalahan saat mengonversi.';
+      }
+      renderList();
+    }
+
+    // Generate synthesized sample audio
+    async function loadSampleAudio() {
+      try {
+        const sr = 44100;
+        const dur = 4.5;
+        const offline = new OfflineAudioContext(2, Math.floor(sr * dur), sr);
+
+        // Simple chord + beat synth
+        const notes = [261.63, 329.63, 392.00, 493.88];
+        notes.forEach((freq, idx) => {
+          const osc = offline.createOscillator();
+          const gain = offline.createGain();
+          osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(freq, 0);
+          gain.gain.setValueAtTime(0.08, 0);
+          gain.gain.exponentialRampToValueAtTime(0.01, dur);
+          osc.connect(gain);
+          gain.connect(offline.destination);
+          osc.start(0);
+          osc.stop(dur);
+        });
+
+        // Kick pulses
+        for (let t = 0; t < dur; t += 0.5) {
+          const kick = offline.createOscillator();
+          const kGain = offline.createGain();
+          kick.frequency.setValueAtTime(140, t);
+          kick.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+          kGain.gain.setValueAtTime(0.45, t);
+          kGain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+          kick.connect(kGain);
+          kGain.connect(offline.destination);
+          kick.start(t);
+          kick.stop(t + 0.2);
+        }
+
+        const rendered = await offline.startRendering();
+        const wavBlob = encodeWAV(rendered);
+        const sampleFile = new File([wavBlob], 'Sampel_Musik_Beat_120BPM.wav', { type: 'audio/wav' });
+        await addFiles([sampleFile]);
+        showToast('Audio sampel berhasil dimuat!', 'success');
+      } catch (err) {
+        showToast('Gagal membuat audio sampel: ' + err.message, 'error');
+      }
+    }
+
+    // Event Listeners
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fileInput.click();
+      }
+    });
+    fileInput.addEventListener('change', e => {
+      if (e.target.files.length) addFiles(e.target.files);
+      fileInput.value = '';
+    });
+
+    ['dragenter', 'dragover'].forEach(ev => {
+      dropZone.addEventListener(ev, e => {
+        e.preventDefault();
+        dropZone.classList.add('drop-active');
+      });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+      dropZone.addEventListener(ev, e => {
+        e.preventDefault();
+        dropZone.classList.remove('drop-active');
+      });
+    });
+    dropZone.addEventListener('drop', e => {
+      if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+    });
+
+    formatBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.outputFormat = btn.dataset.format;
+        updateSettingsUI();
+      });
+    });
+
+    bitrateSelect.addEventListener('change', e => {
+      state.bitrate = parseInt(e.target.value, 10);
+      updateSettingsUI();
+    });
+    sampleRateSelect.addEventListener('change', e => {
+      state.sampleRate = e.target.value;
+    });
+    channelSelect.addEventListener('change', e => {
+      state.channels = e.target.value;
+    });
+    normalizeToggle.addEventListener('change', e => {
+      state.normalize = e.target.checked;
+    });
+
+    loadSampleBtn.addEventListener('click', loadSampleAudio);
+
+    clearAllBtn.addEventListener('click', () => {
+      state.audioEl.pause();
+      state.playingId = null;
+      state.items.forEach(i => {
+        if (i.previewUrl) URL.revokeObjectURL(i.previewUrl);
+        if (i.outputUrl) URL.revokeObjectURL(i.outputUrl);
+      });
+      state.items = [];
+      renderList();
+      showToast('Daftar audio dibersihkan.', 'info');
+    });
+
+    convertAllBtn.addEventListener('click', async () => {
+      if (state.isConverting) return;
+      state.isConverting = true;
+      renderList();
+
+      const targets = state.items.filter(i => i.audioBuffer);
+      for (const item of targets) {
+        await convertItem(item);
+      }
+
+      state.isConverting = false;
+      renderList();
+      showToast(`Selesai mengonversi ${targets.length} file ke ${state.outputFormat.toUpperCase()}!`, 'success');
+    });
+
+    downloadZipBtn.addEventListener('click', async () => {
+      const doneItems = state.items.filter(i => i.status === 'done' && i.outputBlob);
+      if (!doneItems.length || !window.JSZip) return;
+
+      try {
+        const zip = new JSZip();
+        doneItems.forEach(i => zip.file(i.outputName, i.outputBlob));
+        const content = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(content);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Z.N.E_CONVERT_${state.outputFormat.toUpperCase()}_${doneItems.length}_file.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast('File ZIP berhasil dibuat!', 'success');
+      } catch (err) {
+        showToast('Gagal membuat ZIP: ' + err.message, 'error');
+      }
+    });
+
+    // Delegated item actions
+    fileList.addEventListener('click', async e => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const { action, id } = btn.dataset;
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+
+      if (action === 'remove') {
+        if (state.playingId === id) {
+          state.audioEl.pause();
+          state.playingId = null;
+        }
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+        if (item.outputUrl) URL.revokeObjectURL(item.outputUrl);
+        state.items = state.items.filter(i => i.id !== id);
+        renderList();
+      } else if (action === 'convert') {
+        if (state.isConverting) return;
+        state.isConverting = true;
+        await convertItem(item);
+        state.isConverting = false;
+        renderList();
+      } else if (action === 'play') {
+        if (state.playingId === id) {
+          state.audioEl.pause();
+          state.playingId = null;
+        } else {
+          state.audioEl.src = item.outputUrl || item.previewUrl;
+          state.audioEl.play().catch(() => {});
+          state.playingId = id;
+        }
+        renderList();
+      }
+    });
+
+    state.audioEl.addEventListener('ended', () => {
+      state.playingId = null;
+      renderList();
+    });
+
+    // Init
+    updateSettingsUI();
+    renderList();
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
